@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Monthly Expense Tracker — Indian Rupees (₹ / Rs)</title>
+
+  <!-- Mobile & PWA Meta Tags for Android Chrome and iOS Safari -->
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Expenses" />
+  <meta name="application-name" content="Monthly Expense Tracker" />
+  <meta name="description" content="Quick shorthand monthly rupee expense tracker with Excel export and offline PWA support." />
+
+  <!-- Embedded SVG App Icon for iOS Apple Touch Icon & Favicon -->
+  <link
+    id="appleTouchIcon"
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23312e81'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Ccircle cx='256' cy='256' r='164' fill='%23ffffff' fill-opacity='0.12'/%3E%3Ctext x='256' y='318' text-anchor='middle' font-family='system-ui,-apple-system,sans-serif' font-size='220' font-weight='800' fill='%23ffffff'%3E%E2%82%B9%3C/text%3E%3C/svg%3E"
+  />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%234f46e5'/%3E%3Ctext x='96' y='122' text-anchor='middle' font-family='system-ui,sans-serif' font-size='92' font-weight='800' fill='%23ffffff'%3E%E2%82%B9%3C/text%3E%3C/svg%3E"
+  />
+  <!-- Dynamic Web App Manifest placeholder (populated on load via Data URI) -->
+  <link id="pwaManifestLink" rel="manifest" />
+
+  <!-- Load Tailwind CSS for mobile-first responsive styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load SheetJS (xlsx) for generating genuine .xlsx Excel spreadsheets -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Load Inter font for clean mobile typography and tabular numerals -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Safe-area support for notched iPhones and Android gesture bars */
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      overscroll-behavior-y: contain;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Hide scrollbar on horizontal preset chips while preserving smooth touch scroll */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Safe-area padding utilities */
+    .pt-safe {
+      padding-top: max(0.75rem, var(--safe-top));
+    }
+    .pb-safe {
+      padding-bottom: max(0.5rem, var(--safe-bottom));
+    }
+
+    /* Smooth toast slide-up animation */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .toast-enter {
+      animation: fadeSlideUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
+  <!-- Centered Mobile App Container (max-w-[480px] with app-like elevation on larger screens) -->
+  <div class="mx-auto flex min-h-screen max-w-[480px] flex-col bg-slate-50 dark:bg-slate-950 sm:border-x sm:border-slate-200/80 dark:sm:border-slate-800/80 shadow-xl">
+
+    <!-- Compact Sticky Top App Header with Month Switcher & Total Spend Card -->
+    <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3.5 pt-safe pb-3">
+      <!-- Top Row: App Title + Offline/Install Action -->
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white font-extrabold text-base shadow-sm">
+            ₹
+          </div>
+          <div class="min-w-0">
+            <h1 class="truncate text-base font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+              Monthly Expenses
+            </h1>
+            <p id="offlineStatusText" class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 leading-tight">
+              Ready • Dual Storage Active
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="headerInstallBtn"
+            type="button"
+            class="inline-flex items-center gap-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-95 dark:bg-indigo-950/80 dark:hover:bg-indigo-900/80 border border-indigo-200/80 dark:border-indigo-800/70 px-3 py-2 text-xs font-bold text-indigo-700 dark:text-indigo-300 transition min-h-[40px]"
+            aria-label="Install app on phone"
+          >
+            <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Install App</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Local File Protocol Warning Banner (Shown ONLY when opened via file:// or content://) -->
+      <div id="localFileWarningBanner" class="hidden mb-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/80 border border-amber-300 dark:border-amber-700 px-3 py-2.5 text-xs text-amber-950 dark:text-amber-200 space-y-1.5">
+        <div class="flex items-start gap-2">
+          <span class="text-sm leading-none mt-0.5" aria-hidden="true">⚠️</span>
+          <div class="min-w-0 flex-1">
+            <p class="font-bold leading-snug">Opened as a local file — browser may clear data on close!</p>
+            <p class="text-[11px] text-amber-800 dark:text-amber-300/90 mt-0.5 leading-snug">
+              Android/iOS wipes local storage for local HTML files. Host on free HTTPS (Netlify Drop / GitHub Pages) or save a backup before closing.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pt-0.5">
+          <button
+            id="bannerQuickBackupBtn"
+            type="button"
+            class="rounded-lg bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1.5 text-[11px] font-bold transition"
+          >
+            Save Backup Now
+          </button>
+          <button
+            id="bannerHostGuideBtn"
+            type="button"
+            class="rounded-lg bg-amber-200/80 dark:bg-amber-900/80 text-amber-950 dark:text-amber-100 px-2.5 py-1.5 text-[11px] font-bold transition"
+          >
+            How to Host Free
+          </button>
+        </div>
+      </div>
+
+      <!-- Month Switcher Row (48px thumb-friendly targets) -->
+      <div class="flex items-center justify-between gap-1.5 mb-2.5">
+        <button
+          id="prevMonthBtn"
+          type="button"
+          aria-label="Previous month"
+          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 active:bg-slate-200 dark:bg-slate-950 dark:active:bg-slate-800 text-slate-700 dark:text-slate-200 transition disabled:opacity-40"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+
+        <div class="flex-1 min-w-0">
+          <label for="monthPickerInput" class="sr-only">Select Month and Year</label>
+          <input
+            id="monthPickerInput"
+            type="month"
+            class="h-11 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-center text-sm font-bold text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          />
+        </div>
+
+        <button
+          id="nextMonthBtn"
+          type="button"
+          aria-label="Next month"
+          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 active:bg-slate-200 dark:bg-slate-950 dark:active:bg-slate-800 text-slate-700 dark:text-slate-200 transition disabled:opacity-40"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+
+        <button
+          id="toggleAllMonthsBtn"
+          type="button"
+          aria-pressed="false"
+          class="h-11 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 active:scale-95 dark:bg-slate-950 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 transition"
+        >
+          All Months
+        </button>
+      </div>
+
+      <!-- Compact Total Spend Banner Card -->
+      <div class="flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-700 dark:from-indigo-600 dark:to-indigo-800 px-4 py-3 text-white shadow-sm">
+        <div class="min-w-0">
+          <p id="periodTotalLabel" class="text-[11px] font-semibold uppercase tracking-wider text-indigo-100">
+            Total Spend
+          </p>
+          <div class="flex items-baseline gap-2">
+            <p id="grandTotalDisplay" class="text-2xl font-extrabold tabular-nums tracking-tight">
+              ₹0
+            </p>
+            <span id="grandTotalRsSub" class="text-xs font-semibold tabular-nums text-indigo-200">
+              (0rs)
+            </span>
+          </div>
+        </div>
+
+        <div class="text-right shrink-0">
+          <span id="activePeriodBadge" class="inline-block rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white">
+            November 2026
+          </span>
+          <p id="headerMetaCount" class="mt-1 text-[11px] font-medium text-indigo-100 tabular-nums">
+            0 entries • Top: —
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Viewport (padded at bottom so sticky dock + bottom nav never overlap items) -->
+    <main id="mainScrollArea" class="flex-1 px-3.5 pt-3.5 pb-56">
+
+      <!-- TAB 1: EXPENSES LEDGER VIEW -->
+      <section id="tabExpensesView" aria-label="Monthly expenses ledger" class="space-y-3">
+        <!-- Search / Filter Bar -->
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              id="searchFilterInput"
+              type="search"
+              placeholder="Search petrol, food, amount..."
+              aria-label="Filter saved expenses"
+              class="h-11 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-10 pr-3.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            />
+          </div>
+        </div>
+
+        <!-- Permanent Monthly Entries List (Edit-Only, Zero Delete Actions) -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 py-2.5 bg-slate-50/70 dark:bg-slate-900/70">
+            <h2 id="entriesSectionTitle" class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Expense Entries
+            </h2>
+            <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+              Tap Edit to fix typos
+            </span>
+          </div>
+
+          <div id="entriesListContainer" class="divide-y divide-slate-100 dark:divide-slate-800/80 px-3.5">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SUMMARY & CATEGORY BREAKDOWN VIEW -->
+      <section id="tabSummaryView" aria-label="Monthly category summary" class="hidden space-y-3.5">
+        <!-- KPI Mini Grid -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="rounded-2xl bg-white dark:bg-slate-900 p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Logged Entries</p>
+            <p id="entryCountDisplay" class="mt-1 text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">0</p>
+            <p id="periodSubLabel" class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">in current month</p>
+          </div>
+
+          <div class="rounded-2xl bg-white dark:bg-slate-900 p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Highest Spend</p>
+            <p id="topCategoryNameDisplay" class="mt-1 truncate text-xl font-extrabold text-slate-900 dark:text-white">—</p>
+            <p id="topItemSub" class="mt-0.5 truncate text-[11px] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">No items yet</p>
+          </div>
+        </div>
+
+        <!-- Category-wise Breakdown Card -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 id="categoryBreakdownTitle" class="text-sm font-bold text-slate-900 dark:text-white">
+                Category Breakdown
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Grouped totals (e.g., Petrol = 450rs)
+              </p>
+            </div>
+            <span id="categoryCountBadge" class="rounded-full bg-indigo-50 dark:bg-indigo-950 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+              0 categories
+            </span>
+          </div>
+
+          <div id="categoryBreakdownContainer" class="space-y-2.5">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: EXPORT, BACKUP & INSTALL PWA VIEW -->
+      <section id="tabExportView" aria-label="Export Excel and App Backup" class="hidden space-y-3.5">
+        <!-- Storage Health & Engine Status Card -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white">Storage Protection Status</h2>
+            <span id="storageBadge" class="rounded-full bg-emerald-50 dark:bg-emerald-950 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              Checking...
+            </span>
+          </div>
+          <p id="storageDetailsText" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+            Verifying IndexedDB and persistent storage status...
+          </p>
+        </div>
+
+        <!-- Excel (.xlsx) Export Card -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+          <div class="flex items-start gap-3">
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400">
+              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <path d="M8 13h8"></path>
+                <path d="M8 17h8"></path>
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900 dark:text-white">Export to Excel (.xlsx)</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Generates a formatted Excel workbook with <span class="font-semibold">Monthly Expenses</span> and <span class="font-semibold">Category Summary</span> sheets.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2.5 pt-1">
+            <button
+              id="exportExcelBtn"
+              type="button"
+              class="min-h-[48px] w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] px-4 py-3 text-sm font-bold text-white shadow-sm transition"
+            >
+              <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span id="exportExcelBtnLabel">Export Selected Month (.xlsx)</span>
+            </button>
+
+            <button
+              id="exportAllMonthsBtn"
+              type="button"
+              class="min-h-[48px] w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-950 dark:hover:bg-slate-800 active:scale-[0.99] px-4 py-3 text-sm font-bold text-slate-800 dark:text-slate-200 transition"
+            >
+              <span>Export All Recorded Months (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile Data Safety: JSON Backup & Restore (Merge-only, never deletes existing entries) -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Phone Backup & Restore</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Save a backup file to WhatsApp, Google Drive, or Files so your expenses are safe when switching phones. Restoring merges missing entries safely.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              id="backupJsonBtn"
+              type="button"
+              class="min-h-[48px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] px-3 py-3 text-xs sm:text-sm font-bold text-white shadow-sm transition"
+            >
+              <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                <polyline points="7 3 7 8 15 8"></polyline>
+              </svg>
+              <span>Backup JSON</span>
+            </button>
+
+            <label
+              for="restoreJsonInput"
+              class="min-h-[48px] cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-950 dark:hover:bg-slate-800 active:scale-[0.99] px-3 py-3 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 transition"
+            >
+              <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="16 16 12 12 8 16"></polyline>
+                <line x1="12" y1="12" x2="12" y2="21"></line>
+                <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path>
+              </svg>
+              <span>Restore Backup</span>
+            </label>
+            <input id="restoreJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+
+        <!-- Install Mobile App Guide Card -->
+        <div class="rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 p-4 border border-indigo-200/80 dark:border-indigo-800/70 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-indigo-950 dark:text-indigo-200">
+              Install & Permanent Storage Guide
+            </h2>
+            <button
+              id="openInstallGuideBtn"
+              type="button"
+              class="min-h-[40px] rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-sm active:scale-95 transition"
+            >
+              Setup Steps
+            </button>
+          </div>
+          <p class="text-xs text-indigo-900/80 dark:text-indigo-300/90 leading-relaxed">
+            Host this file on free HTTPS (like <span class="font-bold">app.netlify.com/drop</span>) and install it to your Home Screen so Android & iOS permanently keep your saved data.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- STICKY BOTTOM DOCK: Quick Shorthand Entry + Bottom Tab Navigation -->
+    <div class="fixed bottom-0 left-1/2 z-40 w-full max-w-[480px] -translate-x-1/2 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-6px_24px_rgba(15,23,42,0.08)] pb-safe">
+
+      <!-- Quick Entry Dock (Visible on Expenses & Summary tabs for 1-thumb fast entry) -->
+      <div id="quickEntryDock" class="px-3 pt-2.5 pb-2 border-b border-slate-100 dark:border-slate-800/80">
+        <!-- Horizontal Scrollable Preset Category Pills -->
+        <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-2" role="group" aria-label="Quick category presets">
+          <button type="button" data-preset="Petrol" class="preset-chip shrink-0 min-h-[36px] rounded-full bg-slate-100 active:bg-indigo-600 active:text-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+            ⛽ Petrol
+          </button>
+          <button type="button" data-preset="Food" class="preset-chip shrink-0 min-h-[36px] rounded-full bg-slate-100 active:bg-indigo-600 active:text-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+            🍽️ Food
+          </button>
+          <button type="button" data-preset="Tea" class="preset-chip shrink-0 min-h-[36px] rounded-full bg-slate-100 active:bg-indigo-600 active:text-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+            ☕ Tea
+          </button>
+          <button type="button" data-preset="Groceries" class="preset-chip shrink-0 min-h-[36px] rounded-full bg-slate-100 active:bg-indigo-600 active:text-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+            🛒 Groceries
+          </button>
+          <button type="button" data-preset="Auto" class="preset-chip shrink-0 min-h-[36px] rounded-full bg-slate-100 active:bg-indigo-600 active:text-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+            🛺 Auto
+          </button>
+          <button type="button" data-preset="Recharge" class="preset-chip shrink-0 min-h-[36px] rounded-full bg-slate-100 active:bg-indigo-600 active:text-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+            📱 Recharge
+          </button>
+          <button type="button" data-preset="Bills" class="preset-chip shrink-0 min-h-[36px] rounded-full bg-slate-100 active:bg-indigo-600 active:text-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+            🧾 Bills
+          </button>
+        </div>
+
+        <!-- Inline Validation Feedback -->
+        <div id="parseFeedback" role="alert" class="hidden mb-2 rounded-xl bg-rose-50 dark:bg-rose-950/80 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300"></div>
+
+        <!-- Thumb-Friendly Shorthand Input + 48px Save Button -->
+        <form id="quickEntryForm" class="flex items-center gap-2">
+          <div class="relative flex-1 min-w-0">
+            <label for="quickEntryInput" class="sr-only">Quick expense entry</label>
+            <input
+              id="quickEntryInput"
+              type="text"
+              inputmode="text"
+              enterkeyhint="done"
+              autocomplete="off"
+              autocapitalize="words"
+              placeholder="e.g. petrol 150, food 120"
+              class="h-12 w-full rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 text-base font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 transition"
+            />
+          </div>
+
+          <button
+            type="submit"
+            aria-label="Save expense"
+            class="h-12 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 px-4 text-sm font-extrabold text-white shadow-md transition"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Save</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- 3-Tab Bottom Navigation Bar (48px+ touch targets) -->
+      <nav aria-label="Bottom navigation" class="grid grid-cols-3 gap-1 px-2 pt-1.5">
+        <button
+          type="button"
+          data-tab="expenses"
+          aria-selected="true"
+          class="nav-tab-btn min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] transition"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+          </svg>
+          <span>Expenses</span>
+        </button>
+
+        <button
+          type="button"
+          data-tab="summary"
+          aria-selected="false"
+          class="nav-tab-btn min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-[11px] transition"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span>Summary</span>
+        </button>
+
+        <button
+          type="button"
+          data-tab="export"
+          aria-selected="false"
+          class="nav-tab-btn min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-[11px] transition"
+        >
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <path d="M8 13h8"></path>
+            <path d="M8 17h8"></path>
+          </svg>
+          <span>Export</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Install App & Permanent Storage Instructions Modal -->
+  <div
+    id="installModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="installModalTitle"
+    class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3"
+  >
+    <div class="w-full max-w-[440px] max-h-[88vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-white font-extrabold text-2xl shadow">
+            ₹
+          </div>
+          <div>
+            <h3 id="installModalTitle" class="text-base font-extrabold text-slate-900 dark:text-white">
+              Save Data Permanently & Install
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Never lose data • Full-screen mobile app
+            </p>
+          </div>
+        </div>
+        <button
+          id="closeInstallModalBtn"
+          type="button"
+          aria-label="Close install instructions"
+          class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Native Browser Prompt Button (shown automatically if Android Chrome fires beforeinstallprompt) -->
+      <div id="nativeInstallPromptBox" class="hidden">
+        <button
+          id="triggerNativeInstallBtn"
+          type="button"
+          class="min-h-[48px] w-full rounded-2xl bg-indigo-600 hover:bg-indigo-700 px-4 py-3 text-sm font-extrabold text-white shadow-md transition"
+        >
+          Install App Now
+        </button>
+      </div>
+
+      <!-- Platform-Specific Instructions -->
+      <div class="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+        <div class="rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 p-3.5 border border-amber-200 dark:border-amber-800/70">
+          <p class="font-bold text-amber-950 dark:text-amber-200 mb-1">🔒 Step 1: Host on Free HTTPS (So Data Never Resets)</p>
+          <p class="text-amber-900/90 dark:text-amber-300/90 leading-relaxed">
+            Phones delete storage when opening <span class="font-mono font-bold">.html</span> files directly from Downloads. Rename this file to <span class="font-mono font-bold">index.html</span>, put it in a folder, and drag that folder onto <span class="font-bold">app.netlify.com/drop</span> (free) to get a permanent <span class="font-mono">https://</span> link.
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-950 p-3.5 border border-slate-200/80 dark:border-slate-800">
+          <p class="font-bold text-slate-900 dark:text-white mb-1.5">🤖 Step 2 (Android Chrome / Edge)</p>
+          <ol class="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-400">
+            <li>Open your <span class="font-bold text-slate-800 dark:text-slate-200">https://</span> link in Chrome.</li>
+            <li>Tap <span class="font-bold text-slate-800 dark:text-slate-200">⋮ (Three Dots)</span> → <span class="font-bold text-slate-800 dark:text-slate-200">Install app</span> or <span class="font-bold text-slate-800 dark:text-slate-200">Add to Home screen</span>.</li>
+            <li>Confirm by tapping <span class="font-bold text-slate-800 dark:text-slate-200">Install</span>.</li>
+          </ol>
+        </div>
+
+        <div class="rounded-2xl bg-slate-50 dark:bg-slate-950 p-3.5 border border-slate-200/80 dark:border-slate-800">
+          <p class="font-bold text-slate-900 dark:text-white mb-1.5">🍎 Step 2 (iPhone / iPad Safari)</p>
+          <ol class="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-400">
+            <li>Open your <span class="font-bold text-slate-800 dark:text-slate-200">https://</span> link in Safari.</li>
+            <li>Tap <span class="font-bold text-slate-800 dark:text-slate-200">Share (□↑)</span> → <span class="font-bold text-slate-800 dark:text-slate-200">Add to Home Screen</span>.</li>
+            <li>Tap <span class="font-bold text-slate-800 dark:text-slate-200">Add</span> in the top-right corner.</li>
+          </ol>
+        </div>
+      </div>
+
+      <button
+        id="doneInstallModalBtn"
+        type="button"
+        class="min-h-[48px] w-full rounded-2xl bg-slate-900 dark:bg-slate-800 text-sm font-bold text-white transition"
+      >
+        Got It
+      </button>
+    </div>
+  </div>
+
+  <!-- Non-blocking Toast Notification Container (positioned above sticky entry dock) -->
+  <div
+    id="toastContainer"
+    aria-live="polite"
+    class="pointer-events-none fixed bottom-48 left-1/2 z-50 w-full max-w-[440px] -translate-x-1/2 px-4 flex flex-col items-center gap-2"
+  ></div>
+
+  <script>
+    /**
+     * Mobile-First Monthly Expense Tracker PWA (INR / ₹ / Rs)
+     * - Dual-Engine Persistence: IndexedDB + localStorage with automatic cross-sync & recovery
+     * - Requests navigator.storage.persist() so mobile OS does not auto-purge app storage
+     * - Detects local file:// or content:// launches and warns user with instant JSON backup
+     * - Shorthand input parser ("petrol 150" -> "Petrol = 150rs", comma & multi-line support)
+     * - Monthly navigation (YYYY-MM + All Months), Title Case category normalization
+     * - Edit-only permanent ledger (no delete buttons or clear-all anywhere)
+     * - Excel (.xlsx) export + JSON backup/restore
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'monthly_expense_tracker_inr_v1';
+      const IDB_NAME = 'MonthlyExpenseTrackerINR_DB';
+      const IDB_VERSION = 1;
+      const IDB_STORE = 'ledger_store';
+      const IDB_RECORD_KEY = 'primary_entries';
+
+      // -----------------------------------------------------------------------
+      // 1. Dual-Engine Persistence (IndexedDB + localStorage + Storage Persist)
+      // -----------------------------------------------------------------------
+      const storageDiagnostics = {
+        isLocalFile: window.location.protocol === 'file:' || window.location.protocol === 'content:',
+        localStorageOk: false,
+        indexedDbOk: false,
+        persistedGranted: false
+      };
+
+      function openExpenseDB() {
+        return new Promise((resolve, reject) => {
+          if (!('indexedDB' in window)) {
+            reject(new Error('IndexedDB unavailable'));
+            return;
+          }
+          const req = window.indexedDB.open(IDB_NAME, IDB_VERSION);
+          req.onupgradeneeded = function (event) {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = function (event) {
+            storageDiagnostics.indexedDbOk = true;
+            resolve(event.target.result);
+          };
+          req.onerror = function () {
+            reject(req.error || new Error('Failed to open IndexedDB'));
+          };
+        });
+      }
+
+      async function readFromIndexedDB() {
+        try {
+          const db = await openExpenseDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const store = tx.objectStore(IDB_STORE);
+            const getReq = store.get(IDB_RECORD_KEY);
+            getReq.onsuccess = () => resolve(getReq.result || null);
+            getReq.onerror = () => reject(getReq.error);
+          });
+        } catch (err) {
+          return null;
+        }
+      }
+
+      async function writeToIndexedDB(entries) {
+        try {
+          const db = await openExpenseDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            const store = tx.objectStore(IDB_STORE);
+            const putReq = store.put(
+              {
+                updatedAt: new Date().toISOString(),
+                entries
+              },
+              IDB_RECORD_KEY
+            );
+            putReq.onsuccess = () => resolve(true);
+            putReq.onerror = () => reject(putReq.error);
+          });
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function readFromLocalStorage() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          storageDiagnostics.localStorageOk = true;
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : null;
+        } catch (err) {
+          storageDiagnostics.localStorageOk = false;
+          return null;
+        }
+      }
+
+      function writeToLocalStorage(entries) {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+          storageDiagnostics.localStorageOk = true;
+          return true;
+        } catch (err) {
+          storageDiagnostics.localStorageOk = false;
+          return false;
+        }
+      }
+
+      async function requestPersistentBrowserStorage() {
+        try {
+          if (navigator.storage && typeof navigator.storage.persist === 'function') {
+            const alreadyPersisted =
+              typeof navigator.storage.persisted === 'function'
+                ? await navigator.storage.persisted()
+                : false;
+            if (alreadyPersisted) {
+              storageDiagnostics.persistedGranted = true;
+            } else {
+              storageDiagnostics.persistedGranted = await navigator.storage.persist();
+            }
+          }
+        } catch (err) {
+          storageDiagnostics.persistedGranted = false;
+        }
+      }
+
+      function sanitizeEntriesList(rawList) {
+        if (!Array.isArray(rawList)) return [];
+        const seenIds = new Set();
+        const cleaned = [];
+        for (const item of rawList) {
+          if (
+            item &&
+            typeof item.id === 'string' &&
+            !seenIds.has(item.id) &&
+            typeof item.label === 'string' &&
+            typeof item.amount === 'number' &&
+            Number.isFinite(item.amount) &&
+            item.amount > 0
+          ) {
+            seenIds.add(item.id);
+            cleaned.push({
+              ...item,
+              label: toTitleCaseCategory(item.label),
+              monthKey: item.monthKey || getMonthKey(item.createdAt)
+            });
+          }
+        }
+        return cleaned;
+      }
+
+      function mergeEntryArrays(primaryList, secondaryList) {
+        const map = new Map();
+        for (const item of secondaryList) {
+          map.set(item.id, item);
+        }
+        for (const item of primaryList) {
+          const existing = map.get(item.id);
+          if (!existing) {
+            map.set(item.id, item);
+          } else {
+            const existingTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+            const incomingTime = new Date(item.updatedAt || item.createdAt || 0).getTime();
+            if (incomingTime >= existingTime) {
+              map.set(item.id, item);
+            }
+          }
+        }
+        return Array.from(map.values()).sort(
+          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        );
+      }
+
+      async function initializeStorageAndLoad() {
+        await requestPersistentBrowserStorage();
+
+        const lsRaw = readFromLocalStorage();
+        const idbRecord = await readFromIndexedDB();
+        const idbRaw = idbRecord && Array.isArray(idbRecord.entries) ? idbRecord.entries : null;
+
+        const lsCleaned = sanitizeEntriesList(lsRaw);
+        const idbCleaned = sanitizeEntriesList(idbRaw);
+
+        // Merge both stores so neither store's data is ever lost
+        state.entries = mergeEntryArrays(lsCleaned, idbCleaned);
+
+        // Re-sync both engines if anything was recovered or normalized
+        if (state.entries.length > 0) {
+          writeToLocalStorage(state.entries);
+          await writeToIndexedDB(state.entries);
+        } else {
+          // Verify write capability even when empty
+          writeToLocalStorage([]);
+          await writeToIndexedDB([]);
+        }
+
+        updateStorageDiagnosticsUI();
+      }
+
+      async function saveToStorage() {
+        const lsSaved = writeToLocalStorage(state.entries);
+        const idbSaved = await writeToIndexedDB(state.entries);
+        updateStorageDiagnosticsUI();
+
+        if (!lsSaved && !idbSaved) {
+          showToast('Warning: Browser blocked saving! Use Backup JSON.', 'error');
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. Dynamic PWA Manifest & Offline Service Worker Setup
+      // -----------------------------------------------------------------------
+      function setupProgressiveWebApp() {
+        try {
+          const svgIcon192 =
+            "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%234f46e5'/%3E%3Ctext x='96' y='124' text-anchor='middle' font-family='system-ui,sans-serif' font-size='96' font-weight='800' fill='%23ffffff'%3E%E2%82%B9%3C/text%3E%3C/svg%3E";
+          const svgIcon512 =
+            "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%23312e81'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Ctext x='256' y='318' text-anchor='middle' font-family='system-ui,sans-serif' font-size='224' font-weight='800' fill='%23ffffff'%3E%E2%82%B9%3C/text%3E%3C/svg%3E";
+
+          const manifestObj = {
+            name: 'Monthly Expense Tracker',
+            short_name: 'Expenses',
+            description: 'Quick shorthand monthly rupee expense tracker with Excel export.',
+            start_url: storageDiagnostics.isLocalFile ? './' : window.location.href,
+            display: 'standalone',
+            orientation: 'portrait',
+            background_color: '#0f172a',
+            theme_color: '#4f46e5',
+            icons: [
+              {
+                src: svgIcon192,
+                sizes: '192x192',
+                type: 'image/svg+xml',
+                purpose: 'any maskable'
+              },
+              {
+                src: svgIcon512,
+                sizes: '512x512',
+                type: 'image/svg+xml',
+                purpose: 'any maskable'
+              }
+            ]
+          };
+
+          // Use Data URI instead of Blob URL so manifest stays valid across reloads
+          const manifestDataUri =
+            'data:application/manifest+json;charset=utf-8,' +
+            encodeURIComponent(JSON.stringify(manifestObj));
+          const manifestLink = document.getElementById('pwaManifestLink');
+          if (manifestLink) {
+            manifestLink.setAttribute('href', manifestDataUri);
+          }
+
+          // Register lightweight inline Service Worker only on HTTP/HTTPS secure origins
+          if (
+            !storageDiagnostics.isLocalFile &&
+            'serviceWorker' in navigator &&
+            window.isSecureContext
+          ) {
+            const swCode = `
+              const CACHE_NAME = 'monthly-expenses-pwa-v2';
+              self.addEventListener('install', (event) => {
+                self.skipWaiting();
+              });
+              self.addEventListener('activate', (event) => {
+                event.waitUntil(self.clients.claim());
+              });
+              self.addEventListener('fetch', (event) => {
+                if (event.request.method !== 'GET') return;
+                event.respondWith(
+                  caches.open(CACHE_NAME).then((cache) =>
+                    fetch(event.request)
+                      .then((networkResponse) => {
+                        if (networkResponse && networkResponse.status === 200) {
+                          cache.put(event.request, networkResponse.clone());
+                        }
+                        return networkResponse;
+                      })
+                      .catch(() => cache.match(event.request))
+                  )
+                );
+              });
+            `;
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(swBlob);
+            navigator.serviceWorker.register(swUrl).catch(() => {
+              // Dual IndexedDB + localStorage handles offline persistence even if SW blob is blocked.
+            });
+          }
+        } catch (err) {
+          console.warn('PWA setup notice:', err);
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. Date & Category Normalization Helpers
+      // -----------------------------------------------------------------------
+      function getMonthKey(dateInput) {
+        const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+        if (Number.isNaN(d.getTime())) {
+          const now = new Date();
+          return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        }
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      }
+
+      function formatMonthDisplay(monthKey) {
+        if (!monthKey || monthKey === 'ALL') return 'All Months';
+        const parts = monthKey.split('-');
+        if (parts.length !== 2) return monthKey;
+        const date = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+        if (Number.isNaN(date.getTime())) return monthKey;
+        return new Intl.DateTimeFormat('en-IN', {
+          month: 'long',
+          year: 'numeric'
+        }).format(date);
+      }
+
+      function formatShortMonthDisplay(monthKey) {
+        if (!monthKey || monthKey === 'ALL') return 'All Months';
+        const parts = monthKey.split('-');
+        if (parts.length !== 2) return monthKey;
+        const date = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+        if (Number.isNaN(date.getTime())) return monthKey;
+        return new Intl.DateTimeFormat('en-IN', {
+          month: 'short',
+          year: 'numeric'
+        }).format(date);
+      }
+
+      function shiftMonthKey(monthKey, deltaMonths) {
+        const [yStr, mStr] = monthKey.split('-');
+        const shifted = new Date(Number(yStr), Number(mStr) - 1 + deltaMonths, 1);
+        return getMonthKey(shifted);
+      }
+
+      function toTitleCaseCategory(rawLabel) {
+        const cleaned = String(rawLabel || '').trim().replace(/\s+/g, ' ');
+        if (!cleaned) return 'Expense';
+        return cleaned
+          .split(' ')
+          .map((word) =>
+            word
+              .split('/')
+              .map((part) =>
+                part.length > 0 ? part.charAt(0).toUpperCase() + part.slice(1).toLowerCase() : ''
+              )
+              .join('/')
+          )
+          .join(' ');
+      }
+
+      // Application State
+      const currentMonthDefault = getMonthKey(new Date());
+      let state = {
+        entries: [],
+        selectedMonth: currentMonthDefault,
+        viewAllMonths: false,
+        activeTab: 'expenses', // 'expenses' | 'summary' | 'export'
+        editingId: null,
+        searchQuery: '',
+        deferredInstallPrompt: null
+      };
+
+      // DOM References
+      const els = {
+        offlineStatusText: document.getElementById('offlineStatusText'),
+        headerInstallBtn: document.getElementById('headerInstallBtn'),
+        localFileWarningBanner: document.getElementById('localFileWarningBanner'),
+        bannerQuickBackupBtn: document.getElementById('bannerQuickBackupBtn'),
+        bannerHostGuideBtn: document.getElementById('bannerHostGuideBtn'),
+        prevMonthBtn: document.getElementById('prevMonthBtn'),
+        nextMonthBtn: document.getElementById('nextMonthBtn'),
+        monthPickerInput: document.getElementById('monthPickerInput'),
+        toggleAllMonthsBtn: document.getElementById('toggleAllMonthsBtn'),
+        periodTotalLabel: document.getElementById('periodTotalLabel'),
+        grandTotalDisplay: document.getElementById('grandTotalDisplay'),
+        grandTotalRsSub: document.getElementById('grandTotalRsSub'),
+        activePeriodBadge: document.getElementById('activePeriodBadge'),
+        headerMetaCount: document.getElementById('headerMetaCount'),
+        tabExpensesView: document.getElementById('tabExpensesView'),
+        tabSummaryView: document.getElementById('tabSummaryView'),
+        tabExportView: document.getElementById('tabExportView'),
+        storageBadge: document.getElementById('storageBadge'),
+        storageDetailsText: document.getElementById('storageDetailsText'),
+        quickEntryDock: document.getElementById('quickEntryDock'),
+        quickEntryForm: document.getElementById('quickEntryForm'),
+        quickEntryInput: document.getElementById('quickEntryInput'),
+        parseFeedback: document.getElementById('parseFeedback'),
+        searchFilterInput: document.getElementById('searchFilterInput'),
+        entriesSectionTitle: document.getElementById('entriesSectionTitle'),
+        entriesListContainer: document.getElementById('entriesListContainer'),
+        entryCountDisplay: document.getElementById('entryCountDisplay'),
+        periodSubLabel: document.getElementById('periodSubLabel'),
+        topCategoryNameDisplay: document.getElementById('topCategoryNameDisplay'),
+        topItemSub: document.getElementById('topItemSub'),
+        categoryBreakdownTitle: document.getElementById('categoryBreakdownTitle'),
+        categoryCountBadge: document.getElementById('categoryCountBadge'),
+        categoryBreakdownContainer: document.getElementById('categoryBreakdownContainer'),
+        exportExcelBtn: document.getElementById('exportExcelBtn'),
+        exportExcelBtnLabel: document.getElementById('exportExcelBtnLabel'),
+        exportAllMonthsBtn: document.getElementById('exportAllMonthsBtn'),
+        backupJsonBtn: document.getElementById('backupJsonBtn'),
+        restoreJsonInput: document.getElementById('restoreJsonInput'),
+        openInstallGuideBtn: document.getElementById('openInstallGuideBtn'),
+        installModal: document.getElementById('installModal'),
+        closeInstallModalBtn: document.getElementById('closeInstallModalBtn'),
+        doneInstallModalBtn: document.getElementById('doneInstallModalBtn'),
+        nativeInstallPromptBox: document.getElementById('nativeInstallPromptBox'),
+        triggerNativeInstallBtn: document.getElementById('triggerNativeInstallBtn'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      // -----------------------------------------------------------------------
+      // 4. Formatting & Feedback Helpers
+      // -----------------------------------------------------------------------
+      function formatIndianNumber(num) {
+        const safeNum = Number.isFinite(num) ? num : 0;
+        const hasDecimals = Math.abs(safeNum % 1) > 0.00001;
+        return new Intl.NumberFormat('en-IN', {
+          minimumFractionDigits: hasDecimals ? 2 : 0,
+          maximumFractionDigits: 2
+        }).format(safeNum);
+      }
+
+      function formatRupeeSymbol(num) {
+        return `₹${formatIndianNumber(num)}`;
+      }
+
+      function formatRsSuffix(num) {
+        return `${formatIndianNumber(num)}rs`;
+      }
+
+      function formatShorthandLine(label, amount) {
+        return `${toTitleCaseCategory(label)} = ${formatRsSuffix(amount)}`;
+      }
+
+      function formatTimestamp(isoString) {
+        try {
+          const date = new Date(isoString);
+          if (Number.isNaN(date.getTime())) return 'Just now';
+          return new Intl.DateTimeFormat('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true
+          }).format(date);
+        } catch (err) {
+          return 'Just now';
+        }
+      }
+
+      function formatDateOnly(isoString) {
+        try {
+          const date = new Date(isoString);
+          if (Number.isNaN(date.getTime())) return '';
+          return new Intl.DateTimeFormat('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+          }).format(date);
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function normalizeCategoryKey(label) {
+        return toTitleCaseCategory(label).toLowerCase();
+      }
+
+      function showToast(message, variant = 'info') {
+        const toast = document.createElement('div');
+        const colorClasses = {
+          success: 'bg-emerald-900 text-emerald-50 border-emerald-700',
+          error: 'bg-rose-900 text-rose-50 border-rose-700',
+          info: 'bg-slate-900 text-white border-slate-700 dark:bg-slate-800 dark:border-slate-600'
+        };
+        toast.className = `toast-enter pointer-events-auto rounded-2xl border px-4 py-2.5 text-xs sm:text-sm font-semibold shadow-xl text-center ${
+          colorClasses[variant] || colorClasses.info
+        }`;
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => {
+            if (toast.parentNode) toast.parentNode.removeChild(toast);
+          }, 220);
+        }, 2500);
+      }
+
+      function updateStorageDiagnosticsUI() {
+        if (storageDiagnostics.isLocalFile) {
+          els.localFileWarningBanner.classList.remove('hidden');
+          els.offlineStatusText.textContent = 'Local File Mode • Backup Recommended';
+          els.offlineStatusText.className =
+            'text-[11px] font-semibold text-amber-600 dark:text-amber-400 leading-tight';
+        } else {
+          els.localFileWarningBanner.classList.add('hidden');
+          const netPrefix = navigator.onLine ? 'Saved Locally' : 'Offline Mode';
+          els.offlineStatusText.textContent = `${netPrefix} • Dual Storage Active`;
+          els.offlineStatusText.className =
+            'text-[11px] font-medium text-emerald-600 dark:text-emerald-400 leading-tight';
+        }
+
+        if (els.storageBadge && els.storageDetailsText) {
+          const engines = [];
+          if (storageDiagnostics.indexedDbOk) engines.push('IndexedDB');
+          if (storageDiagnostics.localStorageOk) engines.push('localStorage');
+
+          if (storageDiagnostics.isLocalFile) {
+            els.storageBadge.textContent = 'Local File Warning';
+            els.storageBadge.className =
+              'rounded-full bg-amber-100 dark:bg-amber-950 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300';
+            els.storageDetailsText.textContent =
+              'Running from a local file URL (file:// or content://). Mobile browsers reset storage when closing local HTML files. Host on HTTPS (Netlify Drop / GitHub Pages) or use Backup JSON.';
+          } else if (engines.length > 0) {
+            els.storageBadge.textContent = storageDiagnostics.persistedGranted
+              ? 'OS Persistent Lock'
+              : 'Dual-Engine Active';
+            els.storageBadge.className =
+              'rounded-full bg-emerald-50 dark:bg-emerald-950 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300';
+            els.storageDetailsText.textContent = `Saving automatically to ${engines.join(
+              ' + '
+            )} (${state.entries.length} total entries stored on this device).`;
+          } else {
+            els.storageBadge.textContent = 'Restricted Storage';
+            els.storageBadge.className =
+              'rounded-full bg-rose-100 dark:bg-rose-950 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300';
+            els.storageDetailsText.textContent =
+              'Browser storage is restricted (Private/Incognito mode). Export JSON backups to keep your entries safe.';
+          }
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. Shorthand Expense Parser
+      // -----------------------------------------------------------------------
+      function parseSingleExpenseSegment(rawSegment) {
+        const segment = String(rawSegment || '').trim();
+        if (!segment) return { ok: false, empty: true };
+
+        let cleaned = segment
+          .replace(/₹/gi, ' ')
+          .replace(/(?:rs\.?|inr)/gi, ' ')
+          .replace(/[=:]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const numberRegex = /(?:^|[\s\-+])(\d+(?:\.\d+)?)(?=$|[\s\-+])/g;
+        const matches = [];
+        let match;
+        while ((match = numberRegex.exec(cleaned)) !== null) {
+          const parsedNum = Number(match[1]);
+          if (Number.isFinite(parsedNum) && parsedNum > 0) {
+            matches.push({
+              value: parsedNum,
+              fullMatch: match[0],
+              index: match.index
+            });
+          }
+        }
+
+        if (matches.length === 0) {
+          return {
+            ok: false,
+            error: `Add an amount in "${segment}" (e.g. "petrol 150")`
+          };
+        }
+
+        if (matches.length > 1) {
+          return {
+            ok: false,
+            error: `Separate multiple items with commas (e.g. "petrol 150, food 120")`
+          };
+        }
+
+        const numMatch = matches[0];
+        const beforeNum = cleaned.slice(0, numMatch.index);
+        const afterNum = cleaned.slice(numMatch.index + numMatch.fullMatch.length);
+
+        const rawLabel = `${beforeNum} ${afterNum}`
+          .replace(/^[\s\-–—/|]+|[\s\-–—/|]+$/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        return {
+          ok: true,
+          item: {
+            label: toTitleCaseCategory(rawLabel || 'Expense'),
+            amount: numMatch.value
+          }
+        };
+      }
+
+      function parseBatchExpenses(text) {
+        const normalizedNumbers = String(text || '').replace(/(\d),(?=\d{3}(?:\D|$))/g, '$1');
+        const segments = normalizedNumbers.split(/[
+,]+/);
+        const items = [];
+        const errors = [];
+
+        for (const seg of segments) {
+          const res = parseSingleExpenseSegment(seg);
+          if (res.empty) continue;
+          if (res.ok) items.push(res.item);
+          else errors.push(res.error);
+        }
+
+        return { items, errors };
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. Entry Addition & Inline Editing (Zero Delete Functionality)
+      // -----------------------------------------------------------------------
+      function buildTimestampForSelectedMonth() {
+        const now = new Date();
+        const currentKey = getMonthKey(now);
+        if (state.viewAllMonths || state.selectedMonth === currentKey) {
+          return { iso: now.toISOString(), monthKey: currentKey };
+        }
+
+        const [yStr, mStr] = state.selectedMonth.split('-');
+        const year = Number(yStr);
+        const monthIdx = Number(mStr) - 1;
+        const maxDay = new Date(year, monthIdx + 1, 0).getDate();
+        const targetDate = new Date(
+          year,
+          monthIdx,
+          Math.min(now.getDate(), maxDay),
+          now.getHours(),
+          now.getMinutes(),
+          now.getSeconds()
+        );
+        return { iso: targetDate.toISOString(), monthKey: state.selectedMonth };
+      }
+
+      async function addExpensesFromText(rawText) {
+        const { items, errors } = parseBatchExpenses(rawText);
+
+        if (items.length === 0) {
+          els.parseFeedback.textContent = errors[0] || 'Type something like "petrol 150" or "food 120".';
+          els.parseFeedback.classList.remove('hidden');
+          return false;
+        }
+
+        els.parseFeedback.classList.add('hidden');
+        els.parseFeedback.textContent = '';
+
+        const { iso, monthKey } = buildTimestampForSelectedMonth();
+        const newEntries = items.map((item, idx) => ({
+          id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 8)}`,
+          label: item.label,
+          amount: item.amount,
+          monthKey,
+          createdAt: iso,
+          updatedAt: iso
+        }));
+
+        state.entries = [...newEntries.reverse(), ...state.entries];
+        await saveToStorage();
+        renderAll();
+
+        if (newEntries.length === 1) {
+          showToast(`Saved: ${formatShorthandLine(newEntries[0].label, newEntries[0].amount)}`, 'success');
+        } else {
+          showToast(`Saved ${newEntries.length} items (${formatShortMonthDisplay(monthKey)})`, 'success');
+        }
+
+        if (errors.length > 0) {
+          els.parseFeedback.textContent = `Skipped: ${errors.join(' | ')}`;
+          els.parseFeedback.classList.remove('hidden');
+        }
+
+        return true;
+      }
+
+      async function updateEntry(id, newLabel, newAmount) {
+        const formattedLabel = toTitleCaseCategory(newLabel);
+        const parsedAmount = Number(
+          String(newAmount || '')
+            .replace(/[,₹\s]/g, '')
+            .replace(/rs\.?$/i, '')
+        );
+
+        if (!String(newLabel || '').trim()) {
+          showToast('Category cannot be empty.', 'error');
+          return false;
+        }
+        if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+          showToast('Amount must be greater than 0.', 'error');
+          return false;
+        }
+
+        const idx = state.entries.findIndex((e) => e.id === id);
+        if (idx === -1) return false;
+
+        state.entries[idx] = {
+          ...state.entries[idx],
+          label: formattedLabel,
+          amount: parsedAmount,
+          updatedAt: new Date().toISOString()
+        };
+        state.editingId = null;
+
+        await saveToStorage();
+        renderAll();
+        showToast(`Updated: ${formatShorthandLine(formattedLabel, parsedAmount)}`, 'success');
+        return true;
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. Filtering, Summary Calculations & Rendering
+      // -----------------------------------------------------------------------
+      function getEntriesForActivePeriod() {
+        if (state.viewAllMonths) return state.entries;
+        return state.entries.filter((entry) => entry.monthKey === state.selectedMonth);
+      }
+
+      function computePeriodSummary(entries) {
+        let grandTotal = 0;
+        const groupMap = new Map();
+
+        for (const entry of entries) {
+          grandTotal += entry.amount;
+          const key = normalizeCategoryKey(entry.label);
+          if (!groupMap.has(key)) {
+            groupMap.set(key, {
+              key,
+              displayLabel: toTitleCaseCategory(entry.label),
+              total: 0,
+              count: 0
+            });
+          }
+          const grp = groupMap.get(key);
+          grp.total += entry.amount;
+          grp.count += 1;
+        }
+
+        const categories = Array.from(groupMap.values())
+          .map((cat) => ({
+            ...cat,
+            sharePct: grandTotal > 0 ? (cat.total / grandTotal) * 100 : 0
+          }))
+          .sort((a, b) => b.total - a.total);
+
+        return {
+          grandTotal,
+          totalCount: entries.length,
+          categories,
+          topCategory: categories.length > 0 ? categories[0] : null
+        };
+      }
+
+      function renderNavigationTabs() {
+        const tabs = {
+          expenses: els.tabExpensesView,
+          summary: els.tabSummaryView,
+          export: els.tabExportView
+        };
+
+        Object.entries(tabs).forEach(([key, sectionEl]) => {
+          if (state.activeTab === key) {
+            sectionEl.classList.remove('hidden');
+          } else {
+            sectionEl.classList.add('hidden');
+          }
+        });
+
+        // Show sticky quick-entry dock on Expenses and Summary tabs, hide on Export tab for maximum clarity
+        if (state.activeTab === 'export') {
+          els.quickEntryDock.classList.add('hidden');
+        } else {
+          els.quickEntryDock.classList.remove('hidden');
+        }
+
+        document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+          const tabName = btn.getAttribute('data-tab');
+          const isActive = tabName === state.activeTab;
+          btn.setAttribute('aria-selected', String(isActive));
+          if (isActive) {
+            btn.className =
+              'nav-tab-btn min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 font-extrabold text-[11px] transition';
+          } else {
+            btn.className =
+              'nav-tab-btn min-h-[52px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-slate-500 dark:text-slate-400 active:bg-slate-100 dark:active:bg-slate-800 font-semibold text-[11px] transition';
+          }
+        });
+      }
+
+      function renderHeaderAndSummary(summary) {
+        els.monthPickerInput.value = state.selectedMonth;
+        els.monthPickerInput.disabled = state.viewAllMonths;
+        els.prevMonthBtn.disabled = state.viewAllMonths;
+        els.nextMonthBtn.disabled = state.viewAllMonths;
+
+        const periodName = state.viewAllMonths
+          ? 'All Months'
+          : formatMonthDisplay(state.selectedMonth);
+        const shortPeriodName = state.viewAllMonths
+          ? 'All Months'
+          : formatShortMonthDisplay(state.selectedMonth);
+
+        els.activePeriodBadge.textContent = shortPeriodName;
+        els.toggleAllMonthsBtn.setAttribute('aria-pressed', String(state.viewAllMonths));
+
+        if (state.viewAllMonths) {
+          els.toggleAllMonthsBtn.className =
+            'h-11 shrink-0 rounded-xl bg-indigo-600 text-white px-3 text-xs font-bold shadow-sm transition';
+          els.periodTotalLabel.textContent = 'All-Time Spend';
+          els.periodSubLabel.textContent = 'across all months';
+          els.exportExcelBtnLabel.textContent = 'Export All Months (.xlsx)';
+          els.entriesSectionTitle.textContent = 'All Recorded Expenses';
+        } else {
+          els.toggleAllMonthsBtn.className =
+            'h-11 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 active:scale-95 dark:bg-slate-950 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 transition';
+          els.periodTotalLabel.textContent = 'Monthly Spend';
+          els.periodSubLabel.textContent = `in ${shortPeriodName}`;
+          els.exportExcelBtnLabel.textContent = `Export ${shortPeriodName} (.xlsx)`;
+          els.entriesSectionTitle.textContent = `${periodName} Log`;
+        }
+
+        els.grandTotalDisplay.textContent = formatRupeeSymbol(summary.grandTotal);
+        els.grandTotalRsSub.textContent = `(${formatRsSuffix(summary.grandTotal)})`;
+
+        const topLabel = summary.topCategory ? summary.topCategory.displayLabel : '—';
+        els.headerMetaCount.textContent = `${summary.totalCount} ${
+          summary.totalCount === 1 ? 'entry' : 'entries'
+        } • Top: ${topLabel}`;
+
+        // Summary Tab KPIs
+        els.entryCountDisplay.textContent = formatIndianNumber(summary.totalCount);
+        if (summary.topCategory) {
+          els.topCategoryNameDisplay.textContent = summary.topCategory.displayLabel;
+          els.topItemSub.textContent = `${formatRsSuffix(summary.topCategory.total)} (${Math.round(
+            summary.topCategory.sharePct
+          )}%)`;
+        } else {
+          els.topCategoryNameDisplay.textContent = '—';
+          els.topItemSub.textContent = 'No items yet';
+        }
+      }
+
+      function renderCategoryBreakdown(summary) {
+        const { categories } = summary;
+        els.categoryCountBadge.textContent =
+          categories.length === 1 ? '1 category' : `${categories.length} categories`;
+
+        if (categories.length === 0) {
+          els.categoryBreakdownContainer.innerHTML = `
+            <div class="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+              Type <span class="font-bold text-slate-700 dark:text-slate-200">petrol 150</span> or <span class="font-bold text-slate-700 dark:text-slate-200">food 120</span> below to see your category breakdown.
+            </div>
+          `;
+          return;
+        }
+
+        const maxTotal = categories[0].total || 1;
+        els.categoryBreakdownContainer.innerHTML = categories
+          .map((cat) => {
+            const barWidthPct = Math.max(6, Math.min(100, Math.round((cat.total / maxTotal) * 100)));
+            const shareRounded = Math.round(cat.sharePct);
+            return `
+              <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3.5">
+                <div class="flex items-baseline justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-bold text-slate-900 dark:text-white">
+                      ${escapeHtml(formatShorthandLine(cat.displayLabel, cat.total))}
+                    </p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                      ${cat.count === 1 ? '1 entry' : `${cat.count} entries`} • ${shareRounded}% of spend
+                    </p>
+                  </div>
+                  <span class="shrink-0 text-sm font-extrabold tabular-nums text-indigo-700 dark:text-indigo-400">
+                    ${escapeHtml(formatRupeeSymbol(cat.total))}
+                  </span>
+                </div>
+                <div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                  <div class="h-full rounded-full bg-indigo-500 transition-all duration-300" style="width: ${barWidthPct}%"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function renderEntriesList(periodEntries) {
+        const query = state.searchQuery.trim().toLowerCase();
+        const filtered = query
+          ? periodEntries.filter(
+              (entry) =>
+                entry.label.toLowerCase().includes(query) ||
+                String(entry.amount).includes(query) ||
+                formatShorthandLine(entry.label, entry.amount).toLowerCase().includes(query) ||
+                formatMonthDisplay(entry.monthKey).toLowerCase().includes(query)
+            )
+          : periodEntries;
+
+        if (filtered.length === 0) {
+          if (periodEntries.length === 0) {
+            const labelPeriod = state.viewAllMonths
+              ? 'any month'
+              : formatMonthDisplay(state.selectedMonth);
+            els.entriesListContainer.innerHTML = `
+              <div class="py-10 text-center">
+                <div class="mx-auto mb-2.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 font-extrabold text-xl">
+                  ₹
+                </div>
+                <p class="text-sm font-bold text-slate-800 dark:text-slate-200">No expenses for ${escapeHtml(labelPeriod)}</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Tap a category pill below or type <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">petrol 150</span>
+                </p>
+              </div>
+            `;
+          } else {
+            els.entriesListContainer.innerHTML = `
+              <div class="py-8 text-center text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                No items match "<span class="font-bold text-slate-700 dark:text-slate-200">${escapeHtml(state.searchQuery)}</span>".
+              </div>
+            `;
+          }
+          return;
+        }
+
+        els.entriesListContainer.innerHTML = filtered
+          .map((entry) => {
+            const isEditing = state.editingId === entry.id;
+            const shorthandText = formatShorthandLine(entry.label, entry.amount);
+            const timeLabel = formatTimestamp(entry.createdAt);
+            const monthPill = state.viewAllMonths
+              ? `<span class="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">${escapeHtml(
+                  formatShortMonthDisplay(entry.monthKey)
+                )}</span>`
+              : '';
+
+            if (isEditing) {
+              return `
+                <div data-entry-id="${escapeHtml(entry.id)}" class="py-3">
+                  <div class="space-y-2.5 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 p-3 border border-indigo-200 dark:border-indigo-800/70">
+                    <div class="grid grid-cols-2 gap-2">
+                      <div>
+                        <label class="sr-only" for="editLabel-${escapeHtml(entry.id)}">Category</label>
+                        <input
+                          id="editLabel-${escapeHtml(entry.id)}"
+                          type="text"
+                          value="${escapeHtml(entry.label)}"
+                          placeholder="Category"
+                          class="edit-label-input h-11 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-semibold text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label class="sr-only" for="editAmount-${escapeHtml(entry.id)}">Amount</label>
+                        <input
+                          id="editAmount-${escapeHtml(entry.id)}"
+                          type="number"
+                          inputmode="decimal"
+                          step="any"
+                          min="0.01"
+                          value="${escapeHtml(entry.amount)}"
+                          placeholder="Amount ₹"
+                          class="edit-amount-input h-11 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-bold tabular-nums text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        data-action="cancel-edit"
+                        data-id="${escapeHtml(entry.id)}"
+                        class="min-h-[44px] rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-xs font-bold text-slate-700 dark:text-slate-200"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        data-action="save-edit"
+                        data-id="${escapeHtml(entry.id)}"
+                        class="min-h-[44px] rounded-xl bg-indigo-600 text-xs font-bold text-white shadow-sm"
+                      >
+                        Save Changes
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }
+
+            return `
+              <div data-entry-id="${escapeHtml(entry.id)}" class="flex items-center justify-between gap-2.5 py-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-sm font-extrabold text-slate-900 dark:text-white break-words">
+                      ${escapeHtml(shorthandText)}
+                    </span>
+                    <span class="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-950/70 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">
+                      ${escapeHtml(formatRupeeSymbol(entry.amount))}
+                    </span>
+                    ${monthPill}
+                  </div>
+                  <p class="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                    ${escapeHtml(timeLabel)}${entry.updatedAt && entry.updatedAt !== entry.createdAt ? ' • edited' : ''}
+                  </p>
+                </div>
+
+                <!-- Edit-Only Touch Target (44px+, Zero Delete Buttons) -->
+                <button
+                  type="button"
+                  data-action="start-edit"
+                  data-id="${escapeHtml(entry.id)}"
+                  aria-label="Edit ${escapeHtml(shorthandText)}"
+                  class="min-h-[44px] min-w-[44px] shrink-0 inline-flex items-center justify-center rounded-xl bg-slate-100/80 active:bg-indigo-100 dark:bg-slate-800/80 dark:active:bg-indigo-950 text-slate-600 dark:text-slate-300 transition"
+                >
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                  </svg>
+                </button>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function renderAll() {
+        renderNavigationTabs();
+        const periodEntries = getEntriesForActivePeriod();
+        const summary = computePeriodSummary(periodEntries);
+        renderHeaderAndSummary(summary);
+        renderCategoryBreakdown(summary);
+        renderEntriesList(periodEntries);
+        updateStorageDiagnosticsUI();
+      }
+
+      // -----------------------------------------------------------------------
+      // 8. Excel (.xlsx) Export & JSON Backup / Merge Restore
+      // -----------------------------------------------------------------------
+      function exportExpensesToExcel(exportAllMonths = false) {
+        const targetEntries = exportAllMonths ? state.entries : getEntriesForActivePeriod();
+
+        if (targetEntries.length === 0) {
+          showToast(
+            exportAllMonths
+              ? 'No expenses recorded yet to export.'
+              : `No expenses in ${formatShortMonthDisplay(state.selectedMonth)}.`,
+            'error'
+          );
+          return;
+        }
+
+        try {
+          const summary = computePeriodSummary(targetEntries);
+          const fileTag = exportAllMonths || state.viewAllMonths ? 'All_Months' : state.selectedMonth;
+          const filename = `Monthly_Expenses_${fileTag}.xlsx`;
+          const orderedEntries = [...targetEntries].reverse();
+
+          const expenseRows = orderedEntries.map((entry, idx) => ({
+            'S.No': idx + 1,
+            'Date': formatDateOnly(entry.createdAt),
+            'Month': entry.monthKey,
+            'Category': toTitleCaseCategory(entry.label),
+            'Entry': formatShorthandLine(entry.label, entry.amount),
+            'Amount (Rs)': entry.amount
+          }));
+
+          expenseRows.push({
+            'S.No': '',
+            'Date': '',
+            'Month': fileTag,
+            'Category': 'TOTAL',
+            'Entry': `Total = ${formatRsSuffix(summary.grandTotal)}`,
+            'Amount (Rs)': summary.grandTotal
+          });
+
+          const categoryRows = summary.categories.map((cat) => ({
+            'Category': cat.displayLabel,
+            'Entries': cat.count,
+            'Total (Rs)': cat.total,
+            'Summary': formatShorthandLine(cat.displayLabel, cat.total),
+            'Share (%)': `${cat.sharePct.toFixed(1)}%`
+          }));
+
+          categoryRows.push({
+            'Category': 'GRAND TOTAL',
+            'Entries': summary.totalCount,
+            'Total (Rs)': summary.grandTotal,
+            'Summary': `Total = ${formatRsSuffix(summary.grandTotal)}`,
+            'Share (%)': '100.0%'
+          });
+
+          if (typeof window.XLSX !== 'undefined') {
+            const wb = window.XLSX.utils.book_new();
+            const wsExpenses = window.XLSX.utils.json_to_sheet(expenseRows);
+            wsExpenses['!cols'] = [{ wch: 7 }, { wch: 15 }, { wch: 12 }, { wch: 18 }, { wch: 24 }, { wch: 15 }];
+
+            const wsSummary = window.XLSX.utils.json_to_sheet(categoryRows);
+            wsSummary['!cols'] = [{ wch: 20 }, { wch: 10 }, { wch: 15 }, { wch: 24 }, { wch: 12 }];
+
+            window.XLSX.utils.book_append_sheet(wb, wsExpenses, 'Monthly Expenses');
+            window.XLSX.utils.book_append_sheet(wb, wsSummary, 'Category Summary');
+            window.XLSX.writeFile(wb, filename);
+            showToast(`Exported ${filename}`, 'success');
+          } else {
+            const fallbackHtml = `
+              <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+              <head><meta charset="UTF-8"></head>
+              <body>
+                <table border="1">
+                  <thead><tr><th>S.No</th><th>Date</th><th>Month</th><th>Category</th><th>Entry</th><th>Amount (Rs)</th></tr></thead>
+                  <tbody>
+                    ${expenseRows
+                      .map(
+                        (r) =>
+                          `<tr><td>${escapeHtml(r['S.No'])}</td><td>${escapeHtml(r['Date'])}</td><td>${escapeHtml(
+                            r['Month']
+                          )}</td><td>${escapeHtml(r['Category'])}</td><td>${escapeHtml(
+                            r['Entry']
+                          )}</td><td>${escapeHtml(r['Amount (Rs)'])}</td></tr>`
+                      )
+                      .join('')}
+                  </tbody>
+                </table>
+              </body>
+              </html>
+            `;
+            const blob = new Blob([fallbackHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Monthly_Expenses_${fileTag}.xls`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast(`Exported Monthly_Expenses_${fileTag}.xls`, 'success');
+          }
+        } catch (err) {
+          console.error('Excel export failed:', err);
+          showToast('Could not export Excel file.', 'error');
+        }
+      }
+
+      function backupEntriesAsJson() {
+        if (state.entries.length === 0) {
+          showToast('No expenses to back up yet.', 'error');
+          return;
+        }
+        try {
+          const payload = {
+            app: 'Monthly Expense Tracker (INR)',
+            exportedAt: new Date().toISOString(),
+            count: state.entries.length,
+            entries: state.entries
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `Expenses_Backup_${currentMonthDefault}.json`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          showToast('Backup file downloaded!', 'success');
+        } catch (err) {
+          showToast('Backup failed.', 'error');
+        }
+      }
+
+      function restoreEntriesFromJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async function (evt) {
+          try {
+            const parsed = JSON.parse(String(evt.target.result || ''));
+            const incoming = Array.isArray(parsed)
+              ? parsed
+              : parsed && Array.isArray(parsed.entries)
+              ? parsed.entries
+              : null;
+            if (!incoming) {
+              showToast('Invalid backup JSON file.', 'error');
+              return;
+            }
+            const existingIds = new Set(state.entries.map((e) => e.id));
+            let addedCount = 0;
+            for (const item of incoming) {
+              if (
+                item &&
+                typeof item.id === 'string' &&
+                !existingIds.has(item.id) &&
+                typeof item.label === 'string' &&
+                typeof item.amount === 'number' &&
+                Number.isFinite(item.amount) &&
+                item.amount > 0
+              ) {
+                state.entries.push({
+                  ...item,
+                  label: toTitleCaseCategory(item.label),
+                  monthKey: item.monthKey || getMonthKey(item.createdAt)
+                });
+                existingIds.add(item.id);
+                addedCount += 1;
+              }
+            }
+            state.entries.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            await saveToStorage();
+            renderAll();
+            showToast(
+              addedCount > 0
+                ? `Restored ${addedCount} new entries!`
+                : 'All backup entries are already present.',
+              'success'
+            );
+          } catch (err) {
+            showToast('Could not read backup file.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // -----------------------------------------------------------------------
+      // 9. Install App Modal & Browser Event Handlers
+      // -----------------------------------------------------------------------
+      function openInstallModal() {
+        els.installModal.classList.remove('hidden');
+      }
+
+      function closeInstallModal() {
+        els.installModal.classList.add('hidden');
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        els.nativeInstallPromptBox.classList.remove('hidden');
+      });
+
+      els.triggerNativeInstallBtn.addEventListener('click', async () => {
+        if (!state.deferredInstallPrompt) return;
+        state.deferredInstallPrompt.prompt();
+        const choice = await state.deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          showToast('Installing app to your Home Screen!', 'success');
+          closeInstallModal();
+        }
+        state.deferredInstallPrompt = null;
+        els.nativeInstallPromptBox.classList.add('hidden');
+      });
+
+      els.headerInstallBtn.addEventListener('click', openInstallModal);
+      els.openInstallGuideBtn.addEventListener('click', openInstallModal);
+      els.bannerHostGuideBtn.addEventListener('click', openInstallModal);
+      els.bannerQuickBackupBtn.addEventListener('click', backupEntriesAsJson);
+      els.closeInstallModalBtn.addEventListener('click', closeInstallModal);
+      els.doneInstallModalBtn.addEventListener('click', closeInstallModal);
+      els.installModal.addEventListener('click', (e) => {
+        if (e.target === els.installModal) closeInstallModal();
+      });
+
+      // Online / Offline indicator
+      window.addEventListener('online', updateStorageDiagnosticsUI);
+      window.addEventListener('offline', updateStorageDiagnosticsUI);
+
+      // Flush pending state when mobile browser backgrounds or switches tabs
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          writeToLocalStorage(state.entries);
+          writeToIndexedDB(state.entries);
+        }
+      });
+
+      // Bottom Navigation Tab Switching
+      document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', function () {
+          const nextTab = this.getAttribute('data-tab');
+          if (!nextTab) return;
+          state.activeTab = nextTab;
+          renderNavigationTabs();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      // Month Navigation Controls
+      els.prevMonthBtn.addEventListener('click', () => {
+        state.viewAllMonths = false;
+        state.editingId = null;
+        state.selectedMonth = shiftMonthKey(state.selectedMonth, -1);
+        renderAll();
+      });
+
+      els.nextMonthBtn.addEventListener('click', () => {
+        state.viewAllMonths = false;
+        state.editingId = null;
+        state.selectedMonth = shiftMonthKey(state.selectedMonth, 1);
+        renderAll();
+      });
+
+      els.monthPickerInput.addEventListener('change', function () {
+        if (this.value) {
+          state.viewAllMonths = false;
+          state.editingId = null;
+          state.selectedMonth = this.value;
+          renderAll();
+        }
+      });
+
+      els.toggleAllMonthsBtn.addEventListener('click', () => {
+        state.viewAllMonths = !state.viewAllMonths;
+        state.editingId = null;
+        renderAll();
+      });
+
+      // Quick Shorthand Input Submission
+      els.quickEntryForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const added = await addExpensesFromText(els.quickEntryInput.value);
+        if (added) {
+          els.quickEntryInput.value = '';
+          els.quickEntryInput.focus();
+        }
+      });
+
+      els.quickEntryInput.addEventListener('input', function () {
+        if (!els.parseFeedback.classList.contains('hidden') && this.value.trim() === '') {
+          els.parseFeedback.classList.add('hidden');
+        }
+      });
+
+      // Horizontal Preset Category Chips
+      document.querySelectorAll('.preset-chip').forEach((chip) => {
+        chip.addEventListener('click', function () {
+          const preset = this.getAttribute('data-preset');
+          if (!preset) return;
+          const current = els.quickEntryInput.value;
+          if (!current.trim()) {
+            els.quickEntryInput.value = `${preset.toLowerCase()} `;
+          } else {
+            const needsComma = !/,\s*$/.test(current);
+            els.quickEntryInput.value = `${current}${needsComma ? ', ' : ''}${preset.toLowerCase()} `;
+          }
+          els.quickEntryInput.focus();
+        });
+      });
+
+      // Search Filter
+      els.searchFilterInput.addEventListener('input', function () {
+        state.searchQuery = this.value;
+        renderEntriesList(getEntriesForActivePeriod());
+      });
+
+      // Inline Editing Actions (Start, Save, Cancel — No Delete Actions)
+      els.entriesListContainer.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        if (!id) return;
+
+        if (action === 'start-edit') {
+          state.editingId = id;
+          renderEntriesList(getEntriesForActivePeriod());
+          const labelInput = document.getElementById(`editLabel-${id}`);
+          if (labelInput) {
+            labelInput.focus();
+            labelInput.select();
+          }
+        } else if (action === 'cancel-edit') {
+          state.editingId = null;
+          renderEntriesList(getEntriesForActivePeriod());
+        } else if (action === 'save-edit') {
+          const row = els.entriesListContainer.querySelector(`[data-entry-id="${CSS.escape(id)}"]`);
+          if (!row) return;
+          const labelInput = row.querySelector('.edit-label-input');
+          const amountInput = row.querySelector('.edit-amount-input');
+          await updateEntry(id, labelInput ? labelInput.value : '', amountInput ? amountInput.value : '');
+        }
+      });
+
+      els.entriesListContainer.addEventListener('keydown', async (e) => {
+        if (!state.editingId) return;
+        const row = e.target.closest(`[data-entry-id="${CSS.escape(state.editingId)}"]`);
+        if (!row) return;
+
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const labelInput = row.querySelector('.edit-label-input');
+          const amountInput = row.querySelector('.edit-amount-input');
+          await updateEntry(
+            state.editingId,
+            labelInput ? labelInput.value : '',
+            amountInput ? amountInput.value : ''
+          );
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          state.editingId = null;
+          renderEntriesList(getEntriesForActivePeriod());
+        }
+      });
+
+      // Export & Backup Buttons
+      els.exportExcelBtn.addEventListener('click', () => exportExpensesToExcel(state.viewAllMonths));
+      els.exportAllMonthsBtn.addEventListener('click', () => exportExpensesToExcel(true));
+      els.backupJsonBtn.addEventListener('click', backupEntriesAsJson);
+      els.restoreJsonInput.addEventListener('change', function () {
+        if (this.files && this.files[0]) {
+          restoreEntriesFromJsonFile(this.files[0]);
+          this.value = '';
+        }
+      });
+
+      // Boot Application
+      async function bootApp() {
+        setupProgressiveWebApp();
+        await initializeStorageAndLoad();
+        renderAll();
+      }
+
+      bootApp();
+    })();
+  </script>
+</body>
+</html>
